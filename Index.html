@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Kolektor Foto Diskon</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#030712">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <style>
+    :root {
+      --bg: #030712; --card: #0b1120; --input: #030712;
+      --border: #1e293b; --blue: #0247fe; --green: #15803d;
+      --red: #f43f5e; --text: #f8fafc; --sub: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 12px 10px 28px;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wrap { max-width: 440px; margin: 0 auto; }
+    .head { text-align: center; margin-bottom: 14px; }
+    .head h1 { margin: 0 0 3px; font-size: 1.15rem; }
+    .head p { margin: 0; font-size: 0.78rem; color: var(--sub); }
+    .lbl {
+      display: block; font-size: 0.66rem; font-weight: 700;
+      color: var(--sub); text-transform: uppercase; margin-bottom: 5px;
+    }
+    .sel, .inp {
+      width: 100%; background: var(--input); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 0.88rem; outline: none;
+    }
+    .btn-cam {
+      width: 100%; background: var(--blue); color: #fff;
+      border: none; border-radius: 12px; padding: 13px;
+      font-size: 0.98rem; font-weight: 700; margin: 12px 0 14px;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .bar-l { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 0.88rem; }
+    .badge { background: var(--blue); color: #fff; font-size: 0.74rem; padding: 2px 8px; border-radius: 999px; }
+    .btn-all {
+      background: var(--green); color: #fff; border: none;
+      border-radius: 8px; padding: 7px 12px; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .btn-all:disabled { opacity: 0.45; }
+    .alert { display: none; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; margin-bottom: 8px; }
+    .alert-info { display: block; background: rgba(2,71,254,0.18); border: 1px solid rgba(56,189,248,0.35); color: #bae6fd; }
+    .alert-success { display: block; background: rgba(21,128,61,0.22); border: 1px solid rgba(74,222,128,0.35); color: #bbf7d0; }
+    .alert-danger { display: block; background: rgba(225,29,72,0.2); border: 1px solid rgba(244,63,94,0.4); color: #fecdd3; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px; margin-bottom: 8px;
+      display: flex; gap: 9px; align-items: center;
+    }
+    .thumb {
+      position: relative; width: 84px; height: 96px; flex-shrink: 0;
+      border-radius: 8px; overflow: hidden; background: #000;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .time-tag {
+      position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.8); color: #fff; font-size: 0.62rem;
+      padding: 1px 6px; border-radius: 7px; white-space: nowrap;
+    }
+    .body { flex: 1; min-width: 0; }
+    .act { display: flex; gap: 6px; margin-top: 7px; }
+    .btn-send, .btn-del {
+      border-radius: 7px; padding: 6px 8px; font-size: 0.78rem;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .btn-send { flex: 1; background: var(--blue); color: #fff; border: none; font-weight: 600; }
+    .btn-del { background: rgba(225,29,72,0.16); color: var(--red); border: 1px solid rgba(225,29,72,0.35); }
+    .empty { text-align: center; padding: 24px 10px; color: var(--sub); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <h1>Kolektor Foto Diskon</h1>
+      <p>PWA — Draf IndexedDB &amp; API Google Apps Script</p>
+    </div>
+
+    <label class="lbl" for="globalStoreSelect">Cabang / Store</label>
+    <select id="globalStoreSelect" class="sel">
+      <option value="">-- Memuat Cabang... --</option>
+    </select>
+
+    <button id="btnCamera" type="button" class="btn-cam">AMBIL FOTO DISKON</button>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none">
+
+    <div class="bar">
+      <div class="bar-l">
+        <span>Foto Tersimpan</span>
+        <span id="queueCount" class="badge">0</span>
+      </div>
+      <button id="btnUploadAll" type="button" class="btn-all" disabled>Kirim Semua</button>
+    </div>
+
+    <div id="statusAlert" class="alert"></div>
+    <div id="queueList"></div>
+  </div>
+
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxObB3U3NiANAA3-hjSZjSQqbrICmKHgpW8LTL4o_ywbAetqX7UXkeqZHersnAALB9R/exec';
+    const API_KEY = 'GANTI_TOKEN_RAHASIA_KAMU';
+
+    const DB_NAME = 'KolektorFotoPWA_DB';
+    const STORE_NAME = 'drafts';
+    let db = null;
+    let photoQueue = [];
+    let folderListCache = [];
+    let selectedStoreId = '';
+    let isBusy = false;
+    let saveTimer = null;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    try {
+      folderListCache = JSON.parse(localStorage.getItem('cachedFolders') || '[]');
+      selectedStoreId = localStorage.getItem('selectedStoreId') || '';
+    } catch (e) {}
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('globalStoreSelect').addEventListener('change', (e) => {
+        selectedStoreId = e.target.value;
+        try { localStorage.setItem('selectedStoreId', selectedStoreId); } catch (err) {}
+      });
+      document.getElementById('btnCamera').addEventListener('click', () => {
+        if (isBusy) return;
+        if (!selectedStoreId) return alert('Pilih Cabang / Store terlebih dahulu!');
+        document.getElementById('photoInput').click();
+      });
+      document.getElementById('photoInput').addEventListener('change', onPhotoCaptured);
+      document.getElementById('btnUploadAll').addEventListener('click', uploadAllItems);
+
+      document.getElementById('queueList').addEventListener('input', (e) => {
+        const inp = e.target.closest('.inp');
+        if (!inp) return;
+        scheduleDraftSave(Number(inp.dataset.index), inp.value);
+      });
+      document.getElementById('queueList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const idx = Number(btn.dataset.index);
+        if (btn.dataset.action === 'send') uploadSingleItem(idx);
+        else if (btn.dataset.action === 'delete') deleteItem(idx);
+      });
+
+      populateDropdown();
+      await initDB();
+      await loadDrafts();
+      renderQueue();
+      loadFoldersFromAPI();
+    });
+
+    function initDB() {
+      return new Promise((resolve) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(); };
+        req.onerror = () => resolve();
+      });
+    }
+
+    function loadDrafts() {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => {
+          photoQueue = (req.result || []).sort((a, b) => a.id - b.id);
+          resolve();
+        };
+        req.onerror = () => resolve();
+      });
+    }
+
+    function putDraft(item) {
+      return new Promise((resolve, reject) => {
+        if (!db) return reject(new Error('IndexedDB tidak tersedia'));
+        const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deleteDraft(id) {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function loadFoldersFromAPI() {
+      if (!navigator.onLine || GAS_API_URL.includes('PASTE_URL')) return;
+      try {
+        const url = `${GAS_API_URL}?key=${encodeURIComponent(API_KEY)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.success && Array.isArray(data.folders)) {
+          folderListCache = data.folders;
+          try { localStorage.setItem('cachedFolders', JSON.stringify(folderListCache)); } catch (e) {}
+          populateDropdown();
+        }
+      } catch (e) {}
+    }
+
+    function populateDropdown() {
+      const sel = document.getElementById('globalStoreSelect');
+      if (!folderListCache.length) {
+        sel.innerHTML = '<option value="">-- Memuat Cabang... --</option>';
+        return;
+      }
+      if (!folderListCache.some((f) => f.id === selectedStoreId)) {
+        selectedStoreId = folderListCache[0].id;
+        try { localStorage.setItem('selectedStoreId', selectedStoreId); } catch (e) {}
+      }
+      sel.innerHTML = folderListCache.map((f) =>
+        `<option value="${esc(f.id)}" ${f.id === selectedStoreId ? 'selected' : ''}>${esc(f.name)}</option>`
+      ).join('');
+    }
+
+    async function decodeSource(file) {
+      if ('createImageBitmap' in window) {
+        try { return await createImageBitmap(file); } catch (e) {}
+      }
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Gagal memuat foto')); };
+        img.src = url;
+      });
+    }
+
+    async function onPhotoCaptured() {
+      const input = document.getElementById('photoInput');
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      isBusy = true;
+      renderQueue();
+      showStatus('Memproses draf...', 'info');
+      let src = null;
+      try {
+        src = await decodeSource(file);
+        const storeObj = folderListCache.find((f) => f.id === selectedStoreId);
+        const base64Data = renderBase64(src, storeObj ? storeObj.name : '');
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+        const newItem = {
+          id: Date.now(),
+          base64Data,
+          timeText: 'Jam ' + timeStr,
+          diskonCode: '',
+          storeId: selectedStoreId
+        };
+        await putDraft(newItem);
+        photoQueue.push(newItem);
+        showStatus('Draf tersimpan.', 'success');
+      } catch (err) {
+        showStatus('Gagal simpan: ' + esc(err.message), 'danger');
+      } finally {
+        if (src && typeof src.close === 'function') src.close();
+        input.value = '';
+        isBusy = false;
+        renderQueue();
+      }
+    }
+
+    function renderBase64(src, storeName) {
+      const MAX = 540;
+      let w = src.width || 540, h = src.height || 405;
+      if (w > h && w > MAX) { h = Math.round(h * (MAX / w)); w = MAX; }
+      else if (h >= w && h > MAX) { w = Math.round(w * (MAX / h)); h = MAX; }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(src, 0, 0, w, h);
+
+      const scale = w / 540;
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+      const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const mx = Math.round(16 * scale);
+      const yBox = h - Math.round(115 * scale);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = `bold ${Math.max(13, Math.round(18 * scale))}px sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText('VAPEBOSS', w - mx, Math.max(20, Math.round(28 * scale)));
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(mx, yBox, Math.round(96 * scale), Math.round(34 * scale));
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `bold ${Math.max(14, Math.round(20 * scale))}px sans-serif`;
+      ctx.fillText(timeStr, mx + Math.round(10 * scale), yBox + Math.round(24 * scale));
+
+      const yText = yBox + Math.round(52 * scale);
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${Math.max(12, Math.round(16 * scale))}px sans-serif`;
+      ctx.fillText(dateStr, mx, yText);
+
+      if (storeName) {
+        ctx.fillStyle = '#fef08a';
+        ctx.font = `bold ${Math.max(11, Math.round(14 * scale))}px sans-serif`;
+        ctx.fillText('Store: ' + storeName, mx, yText + Math.round(20 * scale));
+      }
+
+      const out = canvas.toDataURL('image/jpeg', 0.5);
+      canvas.width = 1; canvas.height = 1;
+      return out;
+    }
+
+    function renderQueue() {
+      const list = document.getElementById('queueList');
+      document.getElementById('queueCount').innerText = photoQueue.length;
+      document.getElementById('btnUploadAll').disabled = photoQueue.length === 0 || isBusy;
+
+      if (!photoQueue.length) {
+        list.innerHTML = '<div class="empty">Belum ada draf foto.</div>';
+        return;
+      }
+      list.innerHTML = photoQueue.map((item, i) => `
+        <div class="card">
+          <div class="thumb">
+            <img src="${esc(item.base64Data)}" alt="Foto" loading="lazy" decoding="async">
+            <div class="time-tag">${esc(item.timeText)}</div>
+          </div>
+          <div class="body">
+            <label class="lbl">No. Nota / Kode</label>
+            <input type="text" class="inp" data-index="${i}" placeholder="Contoh: N-102" value="${esc(item.diskonCode || '')}">
+            <div class="act">
+              <button type="button" class="btn-send" data-action="send" data-index="${i}" ${isBusy ? 'disabled' : ''}>Kirim</button>
+              <button type="button" class="btn-del" data-action="delete" data-index="${i}" ${isBusy ? 'disabled' : ''}>Hapus</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function scheduleDraftSave(idx, val) {
+      if (!photoQueue[idx]) return;
+      photoQueue[idx].diskonCode = val;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => putDraft(photoQueue[idx]).catch(() => {}), 200);
+    }
+
+    async function deleteItem(idx) {
+      if (isBusy || !photoQueue[idx]) return;
+      await deleteDraft(photoQueue[idx].id);
+      photoQueue.splice(idx, 1);
+      renderQueue();
+    }
+
+    async function uploadSingleItem(idx) {
+      if (isBusy || !photoQueue[idx]) return;
+      const item = photoQueue[idx];
+      const code = (item.diskonCode || '').trim();
+      if (!code) return alert('Isi No. Nota / Kode terlebih dahulu!');
+      if (!navigator.onLine) return alert('Tidak ada koneksi internet.');
+
+      isBusy = true; renderQueue();
+      showStatus(`Mengirim ${esc(code)}...`, 'info');
+      try {
+        await sendToAPI(item, code, false);
+        await deleteDraft(item.id);
+        photoQueue.splice(idx, 1);
+        showStatus('Berhasil dikirim!', 'success');
+      } catch (err) {
+        if (err && err.duplicate && confirm(err.message + ' Timpa file yang lama?')) {
+          try {
+            await sendToAPI(item, code, true);
+            await deleteDraft(item.id);
+            photoQueue.splice(idx, 1);
+            showStatus('Berhasil menimpa file!', 'success');
+          } catch (err2) {
+            showStatus('Gagal: ' + esc(err2.message), 'danger');
+          }
+        } else {
+          showStatus('Gagal: ' + esc(err.message), 'danger');
+        }
+      } finally {
+        isBusy = false; renderQueue();
+      }
+    }
+
+    async function uploadAllItems() {
+      if (isBusy || !photoQueue.length) return;
+      if (!navigator.onLine) return alert('Tidak ada koneksi internet.');
+      const emptyIdx = photoQueue.findIndex((x) => !(x.diskonCode || '').trim());
+      if (emptyIdx !== -1) return alert(`Foto ke-${emptyIdx + 1} belum diisi No. Nota!`);
+
+      isBusy = true; renderQueue();
+      try {
+        while (photoQueue.length > 0) {
+          const item = photoQueue[0];
+          const code = item.diskonCode.trim();
+          showStatus(`Mengirim ${esc(code)} (sisa ${photoQueue.length})...`, 'info');
+          await sendToAPI(item, code, false);
+          await deleteDraft(item.id);
+          photoQueue.shift();
+          renderQueue();
+        }
+        showStatus('Semua foto berhasil dikirim!', 'success');
+      } catch (err) {
+        showStatus('Gagal: ' + esc(err.message), 'danger');
+      } finally {
+        isBusy = false; renderQueue();
+      }
+    }
+
+    async function sendToAPI(item, code, overwrite) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          apiKey: API_KEY,
+          base64Data: item.base64Data,
+          storeFolderId: item.storeId,
+          diskonCode: code,
+          mimeType: 'image/jpeg',
+          capturedTimestamp: item.id,
+          overwrite: overwrite
+        })
+      });
+      const json = await res.json();
+      if (!json || !json.success) {
+        const error = new Error((json && json.error) || 'Upload gagal');
+        error.duplicate = !!(json && json.duplicate);
+        throw error;
+      }
+      return json;
+    }
+
+    function showStatus(msg, type) {
+      const el = document.getElementById('statusAlert');
+      el.className = 'alert alert-' + type;
+      el.innerHTML = msg;
+    }
+  </script>
+</body>
+</html>
