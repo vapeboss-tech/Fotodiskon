@@ -102,7 +102,7 @@
   <div class="wrap">
     <div class="head">
       <h1>Kolektor Foto Diskon</h1>
-      <p>API Google Apps Script</p>
+      <p>Vapebooss</p>
     </div>
 
     <label class="lbl" for="globalStoreSelect">Cabang / Store</label>
@@ -148,7 +148,7 @@
     }
 
     try {
-      folderListCache = JSON.parse(localStorage.getItem('cachedFolders') || '[]');
+      folderListCache = sortFoldersByCode(JSON.parse(localStorage.getItem('cachedFolders') || '[]'));
       selectedStoreId = localStorage.getItem('selectedStoreId') || '';
     } catch (e) {}
 
@@ -195,6 +195,18 @@
       renderQueue();
       loadFoldersFromAPI();
     });
+
+    function sortFoldersByCode(folders) {
+      if (!Array.isArray(folders)) return [];
+      return [...folders].sort((a, b) => {
+        const nameA = String((a && a.name) || '').trim();
+        const nameB = String((b && b.name) || '').trim();
+        return nameA.localeCompare(nameB, 'id', {
+          numeric: true,
+          sensitivity: 'base'
+        });
+      });
+    }
 
     function openPreview(src) {
       document.getElementById('previewImg').src = src;
@@ -264,7 +276,7 @@
         const res = await fetch(url);
         const data = await res.json();
         if (data && data.success && Array.isArray(data.folders)) {
-          folderListCache = data.folders;
+          folderListCache = sortFoldersByCode(data.folders);
           try { localStorage.setItem('cachedFolders', JSON.stringify(folderListCache)); } catch (e) {}
           populateDropdown();
         }
@@ -277,11 +289,12 @@
         sel.innerHTML = '<option value="">-- Memuat Cabang... --</option>';
         return;
       }
-      if (!folderListCache.some((f) => f.id === selectedStoreId)) {
-        selectedStoreId = folderListCache[0].id;
+      const sortedFolders = sortFoldersByCode(folderListCache);
+      if (!sortedFolders.some((f) => f.id === selectedStoreId)) {
+        selectedStoreId = sortedFolders[0].id;
         try { localStorage.setItem('selectedStoreId', selectedStoreId); } catch (e) {}
       }
-      sel.innerHTML = folderListCache.map((f) =>
+      sel.innerHTML = sortedFolders.map((f) =>
         `<option value="${esc(f.id)}" ${f.id === selectedStoreId ? 'selected' : ''}>${esc(f.name)}</option>`
       ).join('');
     }
